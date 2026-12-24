@@ -1,0 +1,13 @@
+:root{--g:#176B45;--s:#E8F2E9;--w:#FAF8F1;--gold:#E8AE43;--t:#343D32}
+*{box-sizing:border-box}body{margin:0;font:17px/1.6 Inter,'Noto Sans Devanagari',system-ui,sans-serif;background:var(--w);color:var(--t)}
+header{background:var(--g);padding:8px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+header a,header button{color:#fff;background:none;border:0;min-height:48px;display:inline-flex;align-items:center;text-decoration:none;padding:0}header b{font-size:1.4rem;margin-right:auto;color:var(--gold)}
+main,footer{max-width:900px;margin:auto;padding:16px}h1{font-size:2rem;line-height:1.35;color:var(--g)}
+input,select,textarea,button,.btn{font:inherit;min-height:50px;padding:8px 14px;border-radius:8px;border:1px solid #89937f;background:#fff;color:var(--t);max-width:100%}
+button,.btn{background:var(--g);border-color:var(--g);color:#fff;cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}.alt{background:var(--s);color:var(--g)}
+label{display:block;margin:10px 0}label>*{display:block;width:100%}form{max-width:480px}.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.item{border-bottom:1px solid #cdd5c4;padding:14px 0}.item img{width:100%;max-width:320px;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.board{overflow-x:auto;background:#10492f;color:#fff;border-top:6px solid var(--gold);border-radius:4px}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:left;border-bottom:1px solid #2d6a4c}td b{color:var(--gold);font-size:1.3rem}
+#toast{position:fixed;bottom:0;left:0;right:0;margin:0;padding:14px;background:var(--t);color:#fff}#toast:empty{display:none}footer{font-size:16px}
+main{max-width:1100px}.hero{display:flex;flex-wrap:wrap;gap:24px;align-items:start}.hero>div{flex:1 1 340px}.hero h1{font-size:clamp(2rem,6vw,3rem)}.gold{background:var(--gold);border-color:var(--gold);color:#1f2a1c}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.grid .item{background:#fff;border:1px solid #d5ddcd;border-radius:10px;padding:14px}.board{border-top-width:8px}

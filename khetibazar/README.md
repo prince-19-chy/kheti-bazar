@@ -1,27 +1,20 @@
 # KhetiBazar (खेतीबजार)
-किसान र बजारलाई एउटै ठाउँमा।
-
 ## Setup
-1. In the Supabase SQL editor run `supabase/migrations/001_init.sql`, then (optional, demo only) `supabase/seed.sql`.
-2. `cp .env.example .env` and add your project URL and anon/publishable key.
-3. `npm install && npm run dev`, then open http://localhost:3000/api/crops
-4. First admin: register, then in the SQL editor run `update profiles set role='admin' where id='<your user id>';`
+1. Create a Supabase project. In the SQL Editor run `supabase/migrations/001_init.sql`, then `supabase/seed.sql` (demo prices).
+2. `cp .env.example .env` and fill the URL, anon key and service-role key (server only, never commit).
+3. `npm install && npm run dev`, then open http://localhost:3000
+4. Register, then make yourself admin in the SQL Editor:
+   `update profiles set role='admin' where id=(select id from auth.users where email='you@example.com');`
+5. Demo accounts and listings: register a farmer and a buyer, publish a crop, send an enquiry. For a manager, register then assign the role and market from the admin dashboard.
 
 ## Deploy
-Push to GitHub, import into Vercel, set the two variables from `.env.example`. No service-role key is needed yet.
+Push to GitHub, import into Vercel (preset "Other"), add the three environment variables, deploy. Pushes redeploy automatically.
 
-## Architecture
-Browser → Supabase Auth (signup metadata: full_name, phone, role) → Express API with `Authorization: Bearer <token>` → Postgres with RLS.
+## Test checklist
+Farmer: register, publish with photo, edit, mark sold, see enquiry. Buyer: search, filter, call, WhatsApp, enquire. Manager: add and update price. Admin: roles, suspend, moderate, reports.
 
-## API
-- GET /api/crops, /api/markets; GET, PUT /api/profile
-- GET /api/prices, /prices/compare, /prices/history; POST, PUT /api/prices (manager)
-- GET, POST /api/listings; GET, PUT, DELETE /api/listings/:id; PATCH /:id/status
-- GET, POST /api/enquiries; GET /:id; PATCH /:id/status
+## Not included
+Full end-to-end tests, saved listings, sample users/listings/enquiries in the seed, editing or restoring markets and crops, resolving complaints beyond closing them. No AMPIS integration (no authorised API). Rate limiting is per serverless instance.
 
-## Status
-- [x] Planning and foundation: schema, RLS, core API (not yet run or tested)
-- [ ] Public pages, login/registration, Nepali/English, image upload
-- [ ] Farmer and buyer dashboards
-- [ ] Manager and admin screens and APIs, announcements, reports, audit logging
-- [ ] Sample users/listings/enquiries, tests, deployment check
+## Database permission check
+`tests/rls.sql` runs on a throwaway local Postgres after `tests/stub.sql`, the migration and seed. Never run these on Supabase.
