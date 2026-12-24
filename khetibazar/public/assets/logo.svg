@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="KhetiBazar">
+  <rect width="48" height="48" rx="12" fill="#176B45"/>
+  <path d="M24 10c-7 3-11 8-11 14 0 7 5 12 11 14 6-2 11-7 11-14 0-6-4-11-11-14z" fill="#E8F2E9"/>
+  <path d="M24 14v24" stroke="#176B45" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M24 22l6-4M24 28l7-4M24 33l-6-4" stroke="#176B45" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="24" cy="12" r="3" fill="#E8AE43"/>
+</svg>

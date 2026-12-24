@@ -1,3 +1,24 @@
-{"name":"khetibazar","version":"0.1.0","private":true,"engines":{"node":">=20"},
-"scripts":{"dev":"node --env-file=.env server/dev.js"},
-"dependencies":{"@supabase/supabase-js":"^2.45.0","express":"^4.21.0","express-rate-limit":"^7.4.0"}}
+{
+  "name": "khetibazar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KhetiBazar (खेतीबजार) — agricultural marketplace and market price platform for Nepal",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node server/dev.js",
+    "start": "node server/dev.js",
+    "demo": "node tests/helpers/demoServer.js",
+    "seed": "node scripts/seed-demo.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17"
+  }
+}

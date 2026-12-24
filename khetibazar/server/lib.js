@@ -1,57 +1,86 @@
-const { createClient } = require('@supabase/supabase-js');
+// Shared helpers: error objects, database result handling, response metadata.
 
-// Every query runs as the caller, so Row Level Security always applies. No service-role key.
-const client = (token) => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, {
-  auth: { persistSession: false },
-  global: token ? { headers: { Authorization: `Bearer ${token}` } } : {}
-});
-
-const fail = (status, message) => Object.assign(new Error(message), { status });
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
-
-async function auth(req, res, next) {
-  try {
-    const token = (req.headers.authorization || '').replace(/^Bearer /, '');
-    if (!token) throw fail(401, 'Login required');
-    const db = client(token);
-    const { data, error } = await db.auth.getUser(token);
-    if (error) throw fail(401, 'Invalid session');
-    const profile = run(await db.from('profiles').select('*').eq('id', data.user.id).single());
-    if (!profile.is_active) throw fail(403, 'Account suspended');
-    Object.assign(req, { db, profile });
-    next();
-  } catch (e) { next(e); }
+function fail(status, code, message, extra) {
+  const err = new Error(message || code);
+  err.status = status;
+  err.code = code;
+  if (extra) Object.assign(err, extra);
+  return err;
 }
 
-const role = (...roles) => (req, res, next) =>
-  roles.includes(req.profile.role) ? next() : next(fail(403, 'Not allowed'));
+// Wrap an async route handler so rejected promises reach the error handler.
+const wrap = (fn) => (req, res, next) => {
+  Promise.resolve(fn(req, res, next)).catch(next);
+};
 
+// Convert a Supabase/PostgREST result to data, or throw a safe API error.
 function run({ data, error }) {
   if (!error) return data;
-  if (error.code === 'PGRST116') throw fail(404, 'Not found or not allowed');
-  if (error.code === '42501') throw fail(403, 'Not allowed');
-  if (/^(22|23|P0)/.test(error.code)) throw fail(400, 'Invalid data');
-  throw error;
-}
 
-// Keep only allowed fields and validate them. partial = update.
-function pick(body = {}, rules, partial = false) {
-  const out = {};
-  for (const [key, [type, required]] of Object.entries(rules)) {
-    let v = body[key];
-    if (v === undefined || v === '') {
-      if (required && (!partial || v === '')) throw fail(400, `${key} is required`);
-      continue;
-    }
-    if (type === 'num') { v = Number(v); if (!Number.isFinite(v) || v < 0) throw fail(400, `${key} must be a positive number`); }
-    else if (typeof v !== 'string' || v.length > 1000) throw fail(400, `${key} is invalid`);
-    else v = v.trim();
-    if (required && v === '') throw fail(400, `${key} is required`);
-    out[key] = v;
+  const code = error.code || '';
+  if (code === 'PGRST116') {
+    throw fail(404, 'NOT_FOUND', 'The record was not found or you do not have access to it.');
   }
-  return out;
+  if (code === '42501') {
+    throw fail(403, 'FORBIDDEN', 'You do not have permission to do this.');
+  }
+  if (code === 'KB001') {
+    throw fail(409, 'LISTING_UNAVAILABLE', 'This listing is no longer available.');
+  }
+  if (/^KB4\d\d$/.test(code)) {
+    const status = Number(code.slice(2));
+    const names = { 400: 'VALIDATION', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 409: 'CONFLICT' };
+    throw fail(status, names[status] || 'BAD_REQUEST', error.message || 'The request could not be completed.');
+  }
+  if (code === '23505') {
+    throw fail(409, 'CONFLICT', 'This record already exists.');
+  }
+  if (code === '23503') {
+    throw fail(400, 'VALIDATION', 'A linked record does not exist.');
+  }
+  if (/^(22|23|P0)/.test(code)) {
+    throw fail(400, 'VALIDATION', 'Some of the information is not valid.');
+  }
+  // Unknown database or network error: log it and return a generic message.
+  console.error('Database error:', error);
+  throw fail(500, 'SERVER_ERROR', 'Something went wrong. Please try again.');
 }
 
-const page = (q) => { const p = Math.max(parseInt(q.page) || 1, 1); return [(p - 1) * 20, p * 20 - 1]; };
+// Translate Supabase Auth errors to API errors with stable codes.
+function authError(error) {
+  const message = error?.message || '';
+  const lower = message.toLowerCase();
+  const code = error?.code || '';
+  if (error?.status === 429 || lower.includes('rate limit') || lower.includes('too many')) {
+    return fail(429, 'RATE_LIMITED', 'Too many attempts. Please wait and try again.');
+  }
+  if (lower.includes('already registered') || lower.includes('already been registered') ||
+      code === 'user_already_exists' || code === 'email_exists') {
+    return fail(409, 'EMAIL_TAKEN', 'This email is already registered. Try logging in.');
+  }
+  if (lower.includes('invalid login credentials')) {
+    return fail(401, 'INVALID_CREDENTIALS', 'The email or password is not correct.');
+  }
+  if (lower.includes('email not confirmed')) {
+    return fail(403, 'EMAIL_NOT_CONFIRMED', 'Please confirm your email first. Check your inbox for the confirmation link.');
+  }
+  if (lower.includes('password')) {
+    return fail(400, 'WEAK_PASSWORD', 'The password does not meet the requirements. Use at least 8 characters.');
+  }
+  if (lower.includes('email') && (lower.includes('invalid') || lower.includes('validate'))) {
+    return fail(400, 'VALIDATION', 'Enter a valid email address.');
+  }
+  if (lower.includes('signups not allowed') || lower.includes('signup is disabled')) {
+    return fail(403, 'SIGNUP_DISABLED', 'New registrations are currently closed.');
+  }
+  return fail(error?.status && error.status < 500 ? error.status : 400, 'AUTH_FAILED', message || 'Authentication failed. Please try again.');
+}
 
-module.exports = { client, auth, role, run, pick, page, fail, wrap };
+const pageMeta = (page, pageSize, total) => ({
+  page,
+  pageSize,
+  total: total ?? 0,
+  totalPages: Math.max(1, Math.ceil((total ?? 0) / pageSize))
+});
+
+module.exports = { fail, wrap, run, authError, pageMeta };

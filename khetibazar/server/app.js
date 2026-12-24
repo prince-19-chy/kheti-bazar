@@ -1,32 +1,51 @@
 const express = require('express');
-const rateLimit = require('express-rate-limit');
-const { client, auth, run, pick, wrap, fail } = require('./lib');
+const { anonClient, storagePublicUrl } = require('./config/supabase');
+const { wrap, run } = require('./lib');
+const { apiLimiter, authLimiter, uploadLimiter, contactLimiter } = require('./middleware/limits');
+const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '50kb' }));
-// Memory store: the limit is per serverless instance. Use a shared store for strict limits.
-app.use('/api', rateLimit({ windowMs: 60000, limit: 100 }));
 
-app.get('/api/crops', wrap(async (req, res) =>
-  res.json({ data: run(await client().from('crops').select('*').eq('is_active', true).order('name_en')) })));
-app.get('/api/markets', wrap(async (req, res) =>
-  res.json({ data: run(await client().from('markets').select('*').eq('is_active', true).order('name')) })));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
-app.get('/api/profile', auth, (req, res) => res.json({ data: req.profile }));
-app.put('/api/profile', auth, wrap(async (req, res) => {
-  const fields = pick(req.body, { full_name: ['str', true], phone: ['str'], district: ['str'], municipality: ['str'], preferred_language: ['str'] }, true);
-  res.json({ data: run(await req.db.from('profiles').update(fields).eq('id', req.profile.id).select().single()) });
+// This Express app serves the JSON API only. The static frontend is delivered
+// from public/ by Vercel in production and by server/dev.js locally.
+app.use('/api', apiLimiter);
+
+app.get('/api/health', (req, res) => res.json({ data: { ok: true, service: 'khetibazar' } }));
+
+// Public browser configuration (no secrets): where uploaded listing images are served from.
+app.get('/api/config', (req, res) => res.json({ data: { storage_public_url: storagePublicUrl() } }));
+
+// Public crop list (active crops only).
+app.get('/api/crops', wrap(async (req, res) => {
+  res.json({ data: run(await anonClient().from('crops').select('*').eq('is_active', true).order('name_en')) });
 }));
 
+// Image uploads need a larger JSON body (base64 image, at most 1.5 MB decoded).
+app.use('/api/uploads', uploadLimiter, express.json({ limit: '2200kb' }), require('./routes/uploads'));
+
+app.use(express.json({ limit: '100kb' }));
+
+app.use('/api/auth', authLimiter, require('./routes/auth'));
+app.use('/api/profile', require('./routes/profiles'));
+app.use('/api/markets', require('./routes/markets'));
+app.use('/api/prices', require('./routes/prices'));
 app.use('/api/listings', require('./routes/listings'));
 app.use('/api/enquiries', require('./routes/enquiries'));
-app.use('/api/prices', require('./routes/prices'));
+app.use('/api/announcements', require('./routes/announcements'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/manager-requests', require('./routes/managerRequests'));
+app.use('/api/contact', contactLimiter, require('./routes/contact'));
+app.use('/api/admin', require('./routes/admin'));
 
-app.use((req, res, next) => next(fail(404, 'Not found')));
-app.use((err, req, res, next) => {
-  const status = err.status || 500;
-  if (status === 500) console.error(err);
-  res.status(status).json({ error: status === 500 ? 'Server error' : err.message });
-});
+app.use(notFound);
+app.use(errorHandler);
+
 module.exports = app;
